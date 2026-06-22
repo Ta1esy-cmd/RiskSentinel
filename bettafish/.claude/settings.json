@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s *)",
+      "Bash(tasklist *)",
+      "Bash(wmic process *)",
+      "Bash(netstat -ano)",
+      "Bash(sleep *)",
+      "Bash(mkdir -p *)",
+      "Bash(ps aux *)",
+      "Bash(timeout *)"
+    ]
+  }
+}

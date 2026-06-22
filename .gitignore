@@ -1,0 +1,49 @@
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# ── 虚拟环境 ──
+.venv/
+venv/
+env/
+
+# ── 凭据 / 本地配置 ──
+.env
+cookies.json
+*.local
+
+# ── Node（MindSpider 前端） ──
+**/node_modules/
+
+# ── 运行时产出 ──
+logs/
+History/
+task_sessions/
+saved_data/
+dump.rdb
+*.log
+crawl_debug.log
+*.tmp
+*.bak
+
+# ── 报告产出 ──
+final_reports/
+*_streamlit_reports/
+
+# ── Playwright 浏览器缓存 ──
+**/browser_data/
+
+# ── PDF 导出运行时依赖（入仓不必要） ──
+GTK3-Runtime/
+
+# ── 嵌套仓库 ──
+**/MediaCrawler/.git/
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+desktop.ini

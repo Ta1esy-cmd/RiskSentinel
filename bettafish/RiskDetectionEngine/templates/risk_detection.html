@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智舆哨兵 - 舆情风险管控系统</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/api/risk/static/css/risk_detection.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+</head>
+<body>
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- 顶部导航栏 -->
+    <nav class="top-nav">
+        <div class="nav-brand">
+            <span class="brand-title">RISK SENTINEL</span>
+            <span class="brand-sub">智舆哨兵 · 舆情风险管控系统</span>
+        </div>
+        <div class="nav-tabs">
+            <button class="nav-tab active" data-tab="task">
+                <span class="tab-icon">&#9670;</span> 任务提交
+            </button>
+            <button class="nav-tab" data-tab="collect">
+                <span class="tab-icon">&#9656;</span> 数据采集
+            </button>
+            <button class="nav-tab" data-tab="detect">
+                <span class="tab-icon">&#9888;</span> 四维检测
+            </button>
+            <button class="nav-tab" data-tab="decision">
+                <span class="tab-icon">&#9670;</span> 决策判定
+            </button>
+            <button class="nav-tab" data-tab="report">
+                <span class="tab-icon">&#9783;</span> 报告生成
+            </button>
+        </div>
+        <div class="nav-status">
+            <span class="status-dot"></span>
+            <span class="status-text" id="system-status">ONLINE</span>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+
+        <!-- Tab 1: 任务提交 -->
+        <div class="tab-panel active" id="panel-task">
+            <div class="panel-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>舆情分析任务</h2>
+                        <span class="card-badge">TASK CONFIG</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="pipeline-steps" id="pipeline-steps">
+                            <div class="pipeline-step" data-step="1">
+                                <span class="step-num">1</span>
+                                <span class="step-text">从数据库检索相关舆情数据</span>
+                            </div>
+                            <div class="pipeline-step" data-step="2">
+                                <span class="step-num">2</span>
+                                <span class="step-text">四引擎并行检测（谣言 / 网暴 / 不当言论 / 隐私泄露）</span>
+                            </div>
+                            <div class="pipeline-step" data-step="3">
+                                <span class="step-num">3</span>
+                                <span class="step-text">风险标签融合与危害性评分</span>
+                            </div>
+                            <div class="pipeline-step" data-step="4">
+                                <span class="step-num">4</span>
+                                <span class="step-text">决策树判定风险等级</span>
+                            </div>
+                            <div class="pipeline-step" data-step="5">
+                                <span class="step-num">5</span>
+                                <span class="step-text">生成报告与处置建议</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>舆情关键词 / 事件</label>
+                            <input type="text" id="topic-input" placeholder="输入监测关键词，如：食品安全、教育改革...">
+                        </div>
+                        <div class="form-group">
+                            <label>最大采集数量</label>
+                            <input type="number" id="max-items" value="50" min="5" max="500">
+                        </div>
+                        <div class="form-group">
+                            <label>包含评论数据</label>
+                            <select id="include-comments">
+                                <option value="true" selected>是 — 深度采集评论区</option>
+                                <option value="false">否 — 仅采集正文</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary btn-lg" id="btn-start" onclick="startAnalysis()">
+                            <span>启动风险分析</span>
+                            <span class="btn-pulse"></span>
+                        </button>
+                        <div class="analysis-status" id="analysis-status"></div>
+                        <div class="quick-demo-box">
+                            <div class="quick-demo-title">单条样本快速检测</div>
+                            <textarea id="demo-text-input" rows="5" placeholder="粘贴一段待检测内容，适合比赛现场演示谣言、网暴、人肉搜索、隐私泄露等风险识别。"></textarea>
+                            <button class="btn btn-primary" id="btn-demo" onclick="startDemoAnalysis()">运行样本检测</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>任务历史</h2>
+                        <span class="card-badge">TASK HISTORY</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="list-container" id="task-history">
+                            <div class="empty-state">
+                                <span class="empty-icon">&#9776;</span>
+                                <span class="empty-text">暂无任务记录</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 2: 数据采集 -->
+        <div class="tab-panel" id="panel-collect">
+            <!-- 段1: 平台登录 -->
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-header">
+                    <h2>平台登录配置</h2>
+                    <span class="card-badge">PLATFORM AUTH</span>
+                </div>
+                <div class="card-body">
+                    <p class="section-desc">点击平台卡片配置Cookie，绿色状态灯表示已登录</p>
+                    <div class="platform-grid" id="platform-grid"></div>
+                </div>
+            </div>
+            <!-- 段2: 爬取控制 + 进度 -->
+            <div class="panel-grid-wide" style="margin-bottom:20px">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>爬取参数</h2>
+                        <span class="card-badge">CRAWL CONFIG</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label>爬取关键词（逗号分隔）</label>
+                            <input type="text" id="crawl-keywords" placeholder="输入关键词，如：食品安全、食品添加剂...">
+                        </div>
+                        <div class="form-group">
+                            <label>最大采集数量（每个平台）</label>
+                            <input type="number" id="crawl-max-items" value="50" min="5" max="500">
+                        </div>
+                        <div class="form-group">
+                            <label>选择平台（仅已登录平台可选）</label>
+                            <div class="checkbox-group" id="platform-checkboxes"></div>
+                        </div>
+                        <button class="btn btn-primary btn-lg" id="btn-crawl" onclick="startCrawl()">
+                            <span>开始爬取</span>
+                            <span class="btn-pulse"></span>
+                        </button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>爬取进度</h2>
+                        <span class="card-badge" id="crawl-status-badge">IDLE</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="metric-grid">
+                            <div class="metric-card">
+                                <div class="metric-value" id="crawl-done">0/0</div>
+                                <div class="metric-label">平台进度</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-value" id="crawl-notes">0</div>
+                                <div class="metric-label">采集条目</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-value" id="crawl-comments">0</div>
+                                <div class="metric-label">采集评论</div>
+                            </div>
+                            <div class="metric-card highlight">
+                                <div class="metric-value" id="crawl-current">—</div>
+                                <div class="metric-label">当前平台</div>
+                            </div>
+                        </div>
+                        <div class="progress-bar" style="margin-top:12px">
+                            <div class="progress-fill" id="crawl-progress-bar" style="width:0%"></div>
+                        </div>
+                        <div class="crawl-log" id="crawl-log"></div>
+                    </div>
+                </div>
+            </div>
+            <!-- 段3: 平台分布图 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>平台数据分布</h2>
+                    <span class="card-badge">PLATFORM DIST</span>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container" id="chart-platform"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: 四维风险检测 -->
+        <div class="tab-panel" id="panel-detect">
+            <div class="detect-header">
+                <div class="engine-status-card rumor">
+                    <div class="engine-icon">&#9888;</div>
+                    <div class="engine-name">谣言检测</div>
+                    <div class="engine-score" id="score-rumor">0.000</div>
+                    <div class="engine-level" id="level-rumor">待检测</div>
+                    <div class="engine-chain">
+                        <span class="chain-step" id="rumor-l1">L1 规则初筛</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="rumor-l2">L2 语义检测</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="rumor-l3">L3 事实校验</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="rumor-l4">L4 传播校准</span>
+                    </div>
+                </div>
+                <div class="engine-status-card cyberbullying">
+                    <div class="engine-icon">&#9876;</div>
+                    <div class="engine-name">网络暴力检测</div>
+                    <div class="engine-score" id="score-cyber">0.000</div>
+                    <div class="engine-level" id="level-cyber">待检测</div>
+                    <div class="engine-chain">
+                        <span class="chain-step" id="cyber-l1">L1 目标识别</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="cyber-l2">L2 词典匹配</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="cyber-l3">L3 语境分析</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="cyber-l4">L4 累计校准</span>
+                    </div>
+                </div>
+                <div class="engine-status-card improper">
+                    <div class="engine-icon">&#9888;</div>
+                    <div class="engine-name">不当言论检测</div>
+                    <div class="engine-score" id="score-improper">0.000</div>
+                    <div class="engine-level" id="level-improper">待检测</div>
+                    <div class="engine-chain">
+                        <span class="chain-step" id="improper-l1">L1 合规校验</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="improper-l2">L2 话题分类</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="improper-l3">L3 立场检测</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="improper-l4">L4 语境校准</span>
+                    </div>
+                </div>
+                <div class="engine-status-card privacy">
+                    <div class="engine-icon">&#9673;</div>
+                    <div class="engine-name">隐私泄露检测</div>
+                    <div class="engine-score" id="score-privacy">0.000</div>
+                    <div class="engine-level" id="level-privacy">待检测</div>
+                    <div class="engine-chain">
+                        <span class="chain-step" id="privacy-l1">L1 PII 初筛</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="privacy-l2">L2 人肉意图</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="privacy-l3">L3 场景核验</span>
+                        <span class="chain-arrow">&#8594;</span>
+                        <span class="chain-step" id="privacy-l4">L4 敏感校准</span>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-grid-wide">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>风险置信度雷达</h2>
+                        <span class="card-badge">RADAR</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container" id="chart-radar"></div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>风险标签分布</h2>
+                        <span class="card-badge">TAG DIST</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container" id="chart-tags"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="card" style="margin-top:20px">
+                <div class="card-header">
+                    <h2>检测明细</h2>
+                    <span class="card-badge" id="detect-count-badge">0 ITEMS</span>
+                </div>
+                <div class="card-body">
+                    <div class="list-container" id="detect-results"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 4: 决策判定 -->
+        <div class="tab-panel" id="panel-decision">
+            <div class="decision-center">
+                <div class="risk-gauge" id="risk-gauge">
+                    <svg viewBox="0 0 200 120" class="gauge-svg">
+                        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#1E3A5F" stroke-width="8" stroke-linecap="round"/>
+                        <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#00E676" stroke-width="8" stroke-linecap="round" id="gauge-arc" stroke-dasharray="0 251"/>
+                        <text x="100" y="85" text-anchor="middle" fill="#00E5FF" font-size="28" font-weight="700" font-family="JetBrains Mono, monospace" id="gauge-value">0.00</text>
+                        <text x="100" y="110" text-anchor="middle" fill="#9E9E9E" font-size="12" font-family="Rajdhani, sans-serif" id="gauge-label">待评估</text>
+                    </svg>
+                </div>
+                <div class="decision-info">
+                    <div class="decision-row">
+                        <span class="decision-label">风险等级</span>
+                        <span class="risk-badge risk-1" id="decision-level">待判定</span>
+                    </div>
+                    <div class="decision-row">
+                        <span class="decision-label">匹配规则</span>
+                        <span class="decision-value" id="decision-rule">—</span>
+                    </div>
+                    <div class="decision-row">
+                        <span class="decision-label">高风险占比</span>
+                        <span class="decision-value" id="decision-ratio">—</span>
+                    </div>
+                    <div class="decision-row">
+                        <span class="decision-label">报告触发</span>
+                        <span class="decision-value" id="decision-report">—</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card" style="margin-bottom:20px">
+                <div class="card-header">
+                    <h2>逐条风险判定</h2>
+                    <span class="card-badge" id="per-item-badge">0 ITEMS</span>
+                </div>
+                <div class="card-body">
+                    <div class="list-container" id="per-item-verdicts" style="max-height:500px">
+                        <div class="empty-state"><span class="empty-text">完成分析后显示逐条判定结果</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel-grid-wide">
+                <div class="card">
+                    <div class="card-header"><h2>风险统计</h2><span class="card-badge">STATS</span></div>
+                    <div class="card-body"><div class="chart-container" id="chart-stats"></div></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h2>处置建议</h2><span class="card-badge">SUGGESTIONS</span></div>
+                    <div class="card-body"><div id="suggestions-list" class="suggestions-container"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 5: 报告生成 -->
+        <div class="tab-panel" id="panel-report">
+            <div class="panel-grid-wide">
+                <div class="card">
+                    <div class="card-header"><h2>报告状态</h2><span class="card-badge" id="report-badge">WAITING</span></div>
+                    <div class="card-body">
+                        <div class="report-status-block">
+                            <div class="report-type" id="report-type">等待决策判定</div>
+                            <div class="report-desc" id="report-desc">系统将根据风险等级自动选择报告模板</div>
+                        </div>
+                        <div class="report-templates">
+                            <div class="template-card active" id="tpl-full">
+                                <div class="template-icon">&#9783;</div>
+                                <div class="template-name">专项管控报告</div>
+                                <div class="template-trigger">高风险自动触发</div>
+                            </div>
+                            <div class="template-card" id="tpl-brief">
+                                <div class="template-icon">&#9783;</div>
+                                <div class="template-name">风险提示简报</div>
+                                <div class="template-trigger">中风险用户确认</div>
+                            </div>
+                            <div class="template-card" id="tpl-normal">
+                                <div class="template-icon">&#9783;</div>
+                                <div class="template-name">常规舆情简报</div>
+                                <div class="template-trigger">低风险默认</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h2>报告核心结论</h2><span class="card-badge">CONCLUSION</span></div>
+                    <div class="card-body">
+                        <div id="report-conclusion" class="report-conclusion">
+                            <div class="empty-state">
+                                <span class="empty-icon">&#9783;</span>
+                                <span class="empty-text">报告将在决策完成后自动生成</span>
+                            </div>
+                        </div>
+                        <div class="full-report-actions">
+                            <button class="btn btn-primary btn-lg" id="btn-full-report" onclick="generateDeepReport()">
+                                <span>生成深度研判报告</span>
+                                <span class="btn-pulse"></span>
+                            </button>
+                            <span class="full-report-hint" id="full-report-hint">基于 ReportEngine 生成万字级事件深度研判报告（对标深度研究报告，约 3-8 分钟）</span>
+                        </div>
+                        <div id="full-report-body" class="full-report-body">
+                            <div class="empty-state">
+                                <span class="empty-icon">&#9783;</span>
+                                <span class="empty-text">完成检测分析后，点击上方按钮生成完整研判报告</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="event-report-workbench">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>事件研判报告生成</h2>
+                        <span class="card-badge" id="event-report-badge">READY</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="form-group">
+                            <label>研判主题</label>
+                            <input type="text" id="event-topic-input" value="复合型网络谣言与网暴事件">
+                        </div>
+                        <div class="form-group">
+                            <label>事件样本 / 舆情摘要</label>
+                            <textarea id="event-report-input" rows="7" placeholder="粘贴事件样本、核心评论或已有检测文本，系统将生成舆情演变、人物分析和子Agent计划。"></textarea>
+                        </div>
+                        <button class="btn btn-primary btn-lg" id="btn-event-report" onclick="startEventReport()">
+                            <span>生成事件研判报告</span>
+                            <span class="btn-pulse"></span>
+                        </button>
+                        <div class="export-actions">
+                            <button class="btn btn-secondary" id="btn-export-docx" onclick="exportGovernanceReport('docx')">导出 Word</button>
+                            <button class="btn btn-secondary" id="btn-export-pdf" onclick="exportGovernanceReport('pdf')">导出 PDF</button>
+                        </div>
+                        <div class="agent-console" id="agent-console">
+                            <div class="agent-console-empty">等待报告生成任务</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="event-report-output">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>Agent 调用链</h2>
+                            <span class="card-badge" id="agent-round-badge">0 ROUNDS</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="agent-chain" id="agent-chain"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>舆情演变时间线</h2>
+                            <span class="card-badge">EVOLUTION</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="event-timeline" id="event-timeline"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>涉事人物报告</h2>
+                            <span class="card-badge">PEOPLE INTEL</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="people-report-list" id="people-report-list"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>子Agent 创建计划</h2>
+                            <span class="card-badge">SUB AGENTS</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="subagent-list" id="subagent-list"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>多平台传播图谱</h2>
+                            <span class="card-badge" id="propagation-badge">GRAPH</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container governance-chart" id="chart-propagation"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>传播路径还原</h2>
+                            <span class="card-badge">PATH</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="propagation-path" id="propagation-path"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>账号协同行为检测</h2>
+                            <span class="card-badge" id="coordination-badge">COORDINATION</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="coordination-panel" id="coordination-panel"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>人物事件知识图谱</h2>
+                            <span class="card-badge">KG</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="chart-container governance-chart" id="chart-knowledge"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>人工复核工作台</h2>
+                            <span class="card-badge" id="review-badge">0 ITEMS</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="review-desk" id="review-desk"></div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header">
+                            <h2>处置闭环记录</h2>
+                            <span class="card-badge" id="disposal-badge">0 RECORDS</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="disposal-list" id="disposal-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast 容器 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Cookie 配置弹窗 -->
+    <div class="modal-overlay" id="cookie-modal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="cookie-modal-title">配置 Cookie</h3>
+                <button class="modal-close" onclick="closeCookieDialog()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="cookie-help">
+                    <span>核心鉴权字段（含其一即可激活）: </span>
+                    <strong id="cookie-key-hint"></strong>
+                </div>
+                <div class="form-group" style="margin-top:12px">
+                    <label>粘贴完整Cookie字符串</label>
+                    <textarea id="cookie-input" rows="6" placeholder="从浏览器开发者工具(F12) → Application → Cookies 中复制，直接粘贴整段即可（无需逐个挑字段）。格式如: key1=value1; key2=value2"></textarea>
+                    <small style="display:block;margin-top:6px;color:var(--text-muted);font-size:11px;line-height:1.5">
+                        提示：建议粘贴整段 Cookie；上述字段为鉴权核心，含其一即视为已登录。留空保存可清除该平台配置。
+                    </small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" onclick="closeCookieDialog()">取消</button>
+                <button class="btn" onclick="clearCookie()" title="清空并删除该平台Cookie">清除</button>
+                <button class="btn btn-primary" onclick="saveCookie()">保存配置</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/api/risk/static/js/risk_detection.js"></script>
+</body>
+</html>
